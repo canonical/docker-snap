@@ -89,9 +89,10 @@ else
 fi
 
 if [ "$OS_ID" = centos ] && ! modinfo nft_compat >/dev/null 2>&1; then
-    # CentOS 10: nft_compat and the xt_* matches dockerd's iptables rules
-    # need ship only in kernel-modules-extra, which the cloud image omits.
-    # Applied after the install, the order a user meets it in.
+    # CentOS 10: dockerd's iptables rules need nft_compat and the xt_*
+    # matches, which ship only in kernel-modules-extra, and the cloud image
+    # leaves that package out. Applied after the install, the order a user
+    # meets it in.
     echo "nft_compat missing; installing kernel-modules-extra for $(uname -r)"
     sudo dnf install -y "kernel-modules-extra-$(uname -r)"
     restart_docker # from common.sh
