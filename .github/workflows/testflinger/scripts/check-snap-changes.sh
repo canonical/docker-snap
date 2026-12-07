@@ -38,4 +38,11 @@ if [ "$?" -eq 0 ]; then
     exit 1
 fi
 
+# Changes that ended in Error were rolled back. Show why, since the only other
+# trace is an old revision that breaks a later step.
+for id in $(tail -n +2 "$OUTPUT" | awk '$2 == "Error" {print $1}'); do
+    echo "Tasks of change $id, which ended in Error"
+    snap tasks "$id"
+done
+
 echo "No ongoing or pending snap changes"
