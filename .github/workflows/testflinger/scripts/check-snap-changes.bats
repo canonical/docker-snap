@@ -69,11 +69,13 @@ EOF
   [ "$status" -eq 0 ]
 }
 
-# A boot snap refresh can leave every change Done while snapd waits to reboot
-# into the new kernel. snap only says so on stderr, and still exits 0.
+# Seen on a core24 box: a failed pc-kernel refresh ends in Error and snapd
+# reboots to roll it back. snap only says so on stderr, and still exits 0.
 @test "exits 1 while snapd is about to reboot" {
   _mock_snap 0 "ID   Status  Spawn               Ready               Summary
-5    Done    today at 12:03 UTC  today at 12:04 UTC  Refresh snaps \"console-conf\", \"core24\", \"pc\", \"pc-kernel\", \"snapd\"" \
+1    Done    today at 14:14 UTC  today at 14:15 UTC  Initialize system state
+3    Error   today at 14:15 UTC  today at 14:16 UTC  Auto-refresh snaps \"console-conf\", \"pc\", \"pc-kernel\"
+4    Error   today at 14:18 UTC  today at 14:19 UTC  Refresh snaps \"console-conf\", \"core24\", \"pc\", \"pc-kernel\", \"snapd\"" \
     "WARNING: snapd is about to reboot the system"
   run bash "$SCRIPT"
   [ "$status" -eq 1 ]

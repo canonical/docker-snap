@@ -16,8 +16,8 @@ RESULT=$?
 cat "$ERRORS" >&2
 if [ ! "$RESULT" -eq 0 ]; then exit $RESULT; fi
 
-# After a boot snap refresh every change can be Done while snapd waits to
-# reboot, which snap reports only as a warning on stderr.
+# A failed boot snap refresh ends in Error while snapd reboots to roll it back,
+# so no change is in flight. snap reports the reboot only on stderr.
 if grep -q "about to reboot" "$ERRORS"; then
     cat "$OUTPUT"
     exit 1
