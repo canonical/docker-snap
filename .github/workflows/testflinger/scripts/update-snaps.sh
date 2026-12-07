@@ -11,6 +11,8 @@ ssh $SSH_OPTS $DEVICE_USER@$DEVICE_IP "sudo snap refresh --no-wait" || true
 max_iterations=90
 interval=20 # seconds
 iteration=0
+max_refresh_retries=3
+refresh_retries=0
 while true; do
   # Check if server is online and there are no snapd changes in progress
   # shellcheck disable=SC2086,SC2029  # $SSH_OPTS is an intentional multi-arg split; the script is expanded client-side by design
@@ -23,7 +25,26 @@ while true; do
     # shellcheck disable=SC2086  # $SSH_OPTS is an intentional multi-arg split
     if ssh $SSH_OPTS $DEVICE_USER@$DEVICE_IP "snap components"; then
       echo "Snapd has component support"
-      break
+
+      # A refresh that failed and rolled back still settles, so ask the store
+      # whether anything is left. Give up after a few tries and let setup
+      # report what is missing.
+      # shellcheck disable=SC2086  # $SSH_OPTS is an intentional multi-arg split
+      pending=$(ssh $SSH_OPTS $DEVICE_USER@$DEVICE_IP "snap refresh --list 2>/dev/null") || pending="(cannot list refreshes)"
+      if [ -z "$pending" ]; then
+        echo "All snaps up to date"
+        break
+      fi
+      echo "Snaps still have updates"
+      echo "$pending"
+      refresh_retries=$((refresh_retries + 1))
+      if ((refresh_retries > max_refresh_retries)); then
+        echo "Giving up on refreshing after $max_refresh_retries retries"
+        break
+      fi
+      echo "Trying to refresh snaps again"
+      # shellcheck disable=SC2086  # $SSH_OPTS is an intentional multi-arg split
+      ssh $SSH_OPTS $DEVICE_USER@$DEVICE_IP "sudo snap refresh --no-wait" || true
     else
       echo "Snapd does not support components"
 
