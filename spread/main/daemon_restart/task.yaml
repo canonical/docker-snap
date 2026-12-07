@@ -21,12 +21,17 @@ execute: |
   host_ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')"
   [ -n "$host_ip" ] || ERROR "could not find the host's address"
 
+  # The client sits on its own bridge, so its request crosses docker's DNAT
+  # and forwarding rules instead of starting in the host's network namespace.
+  sudo docker network rm restart-client >/dev/null 2>&1 || true
+  sudo docker network create restart-client
+
   publish_port() {
     sudo docker rm -f restart-web >/dev/null 2>&1 || true
     sudo docker run -d --name restart-web -p 18080:80 nginx:alpine \
       || ERROR "could not start a container with a published port ($1)"
     for _ in $(seq 10); do
-      if sudo docker run --rm --network host alpine wget -q -T 5 -O- "http://$host_ip:18080/" | grep -q nginx; then
+      if sudo docker run --rm --network restart-client alpine wget -q -T 5 -O- "http://$host_ip:18080/" | grep -q nginx; then
         sudo docker rm -f restart-web
         return 0
       fi
@@ -55,6 +60,7 @@ restore: |
   source "$SCRIPTS_PATH/common.sh"
 
   sudo docker rm -f restart-web >/dev/null 2>&1 || true
+  sudo docker network rm restart-client >/dev/null 2>&1 || true
   sudo cp "$BACKUP" "$CONFIG"
   sudo rm -f "$BACKUP"
   restart_docker
