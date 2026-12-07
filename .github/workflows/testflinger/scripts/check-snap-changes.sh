@@ -8,11 +8,20 @@ echo "Get snap changes"
 # list the snap changes on the device and store the output in a temp file;
 # clean it up on every exit path, this script runs in ssh polling loops
 OUTPUT=$(mktemp)
-trap 'rm -f "$OUTPUT"' EXIT
-snap changes > "$OUTPUT"
+ERRORS=$(mktemp)
+trap 'rm -f "$OUTPUT" "$ERRORS"' EXIT
+snap changes > "$OUTPUT" 2> "$ERRORS"
 
 RESULT=$?
+cat "$ERRORS" >&2
 if [ ! "$RESULT" -eq 0 ]; then exit $RESULT; fi
+
+# After a boot snap refresh every change can be Done while snapd waits to
+# reboot, which snap reports only as a warning on stderr.
+if grep -q "about to reboot" "$ERRORS"; then
+    cat "$OUTPUT"
+    exit 1
+fi
 
 # tail -n +2: remove the header
 # awk 'NF {print $2}': print the second column on non-empty lines (i.e. the status)
