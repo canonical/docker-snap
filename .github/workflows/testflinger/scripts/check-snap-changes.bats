@@ -13,16 +13,18 @@ teardown() {
   rm -rf "$MOCK_DIR"
 }
 
-# _mock_snap <exit-code> <canned `snap changes` output>
-# Installs a fake `snap` that prints the given output for `snap changes` and
-# exits with the given code.
+# _mock_snap <exit-code> <canned `snap changes` output> [canned stderr]
+# Installs a fake `snap` that prints the given output (and stderr, if any) for
+# `snap changes` and exits with the given code.
 _mock_snap() {
   local code="$1"
   printf '%s\n' "$2" > "$MOCK_DIR/snap_changes_output"
+  printf '%s' "${3:-}" > "$MOCK_DIR/snap_changes_stderr"
   cat > "$MOCK_DIR/snap" <<EOF
 #!/usr/bin/env bash
 if [ "\$1" = "changes" ]; then
   cat "$MOCK_DIR/snap_changes_output"
+  cat "$MOCK_DIR/snap_changes_stderr" >&2
 fi
 exit $code
 EOF
@@ -65,6 +67,17 @@ EOF
 6    Done    today at 12:05 UTC  today at 12:06 UTC  Refresh snaps"
   run bash "$SCRIPT"
   [ "$status" -eq 0 ]
+}
+
+# A boot snap refresh can leave every change Done while snapd waits to reboot
+# into the new kernel. snap only says so on stderr, and still exits 0.
+@test "exits 1 while snapd is about to reboot" {
+  _mock_snap 0 "ID   Status  Spawn               Ready               Summary
+5    Done    today at 12:03 UTC  today at 12:04 UTC  Refresh snaps \"console-conf\", \"core24\", \"pc\", \"pc-kernel\", \"snapd\"" \
+    "WARNING: snapd is about to reboot the system"
+  run bash "$SCRIPT"
+  [ "$status" -eq 1 ]
+  [[ "$output" != *"No ongoing or pending snap changes"* ]]
 }
 
 # COVER: a non-zero `snap changes` exit must propagate, not be read as "clean".
