@@ -13,18 +13,24 @@ teardown() {
   rm -rf "$MOCK_DIR"
 }
 
-# _mock_snap <exit-code> <canned `snap changes` output>
-# Installs a fake `snap` that prints the given output for `snap changes` and
-# exits with the given code.
+# _mock_snap <exit-code> <canned `snap changes` output> [canned stderr]
+# Installs a fake `snap` that prints the given output (and stderr, if any) for
+# `snap changes` and exits with the given code. `snap tasks <id>` prints a
+# marker line naming the id.
 _mock_snap() {
   local code="$1"
   printf '%s\n' "$2" > "$MOCK_DIR/snap_changes_output"
+  printf '%s' "${3:-}" > "$MOCK_DIR/snap_changes_stderr"
   cat > "$MOCK_DIR/snap" <<EOF
 #!/usr/bin/env bash
 if [ "\$1" = "changes" ]; then
   cat "$MOCK_DIR/snap_changes_output"
+  cat "$MOCK_DIR/snap_changes_stderr" >&2
+  exit $code
 fi
-exit $code
+if [ "\$1" = "tasks" ]; then
+  echo "mock tasks of \$2"
+fi
 EOF
   chmod +x "$MOCK_DIR/snap"
 }
@@ -65,6 +71,31 @@ EOF
 6    Done    today at 12:05 UTC  today at 12:06 UTC  Refresh snaps"
   run bash "$SCRIPT"
   [ "$status" -eq 0 ]
+}
+
+# Seen on a core24 box: a failed pc-kernel refresh ends in Error and snapd
+# reboots to roll it back. snap only says so on stderr, and still exits 0.
+@test "exits 1 while snapd is about to reboot" {
+  _mock_snap 0 "ID   Status  Spawn               Ready               Summary
+1    Done    today at 14:14 UTC  today at 14:15 UTC  Initialize system state
+3    Error   today at 14:15 UTC  today at 14:16 UTC  Auto-refresh snaps \"console-conf\", \"pc\", \"pc-kernel\"
+4    Error   today at 14:18 UTC  today at 14:19 UTC  Refresh snaps \"console-conf\", \"core24\", \"pc\", \"pc-kernel\", \"snapd\"" \
+    "WARNING: snapd is about to reboot the system"
+  run bash "$SCRIPT"
+  [ "$status" -eq 1 ]
+  [[ "$output" != *"No ongoing or pending snap changes"* ]]
+}
+
+@test "prints the tasks of changes that ended in Error" {
+  _mock_snap 0 "ID   Status  Spawn               Ready               Summary
+1    Done    today at 14:14 UTC  today at 14:15 UTC  Initialize system state
+3    Error   today at 14:15 UTC  today at 14:16 UTC  Auto-refresh snaps \"pc-kernel\"
+4    Error   today at 14:18 UTC  today at 14:19 UTC  Refresh snaps \"pc-kernel\""
+  run bash "$SCRIPT"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"mock tasks of 3"* ]]
+  [[ "$output" == *"mock tasks of 4"* ]]
+  [[ "$output" != *"mock tasks of 1"* ]]
 }
 
 # COVER: a non-zero `snap changes` exit must propagate, not be read as "clean".
