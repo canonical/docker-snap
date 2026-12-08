@@ -1,31 +1,33 @@
 #!/usr/bin/env bash
 set -e
 
-# interval kept short so a settle that finishes mid-wait is picked up quickly;
-# max_iterations scaled to preserve the ~30min (1800s) overall ceiling.
-max_iterations=90
-interval=20 # seconds
+# Polls are short so a settle that lands mid-wait is picked up quickly. The
+# timeouts are wall-clock, so slow connects during reboots count too. The
+# worst case is both snapd waits plus the main settle, ~50 min.
+interval=20          # seconds between polls
+snapd_timeout=600    # seconds for each wait around the snapd-only refresh
+settle_timeout=1800  # seconds for the full refresh to settle
 
-# wait_settled <max-polls>: poll until the device answers with no snap change
-# in flight. Returns 1 if it doesn't within the given number of polls.
+# wait_settled <seconds>: poll until the device answers with no snap change in
+# flight. Returns 1 once the time runs out.
 wait_settled() {
-  local polls=0
+  local deadline=$((SECONDS + $1))
   # shellcheck disable=SC2086,SC2029  # $SSH_OPTS is an intentional multi-arg split; the script is expanded client-side by design
   until ssh $SSH_OPTS $DEVICE_USER@$DEVICE_IP "$(<$SCRIPTS/check-snap-changes.sh)"; do
-    polls=$((polls + 1))
-    if ((polls >= $1)); then return 1; fi
+    if ((SECONDS >= deadline)); then return 1; fi
     sleep $interval
   done
 }
 
 # The image's snapd can be too old to parse the current kernel snap, and a
 # kernel refresh it runs fails and rolls back. Bring snapd up to date on its
-# own first, after any boot-time auto-refresh, so it handles the rest.
+# own, so it handles the rest. Wait out any boot-time auto-refresh before
+# that: if it includes snapd, a second snapd refresh conflicts and is skipped.
 echo "Refresh snapd first"
-wait_settled 30 || echo "Device not settled, refreshing snapd anyway"
+wait_settled $snapd_timeout || echo "Device not settled, refreshing snapd anyway"
 # shellcheck disable=SC2086  # $SSH_OPTS is an intentional multi-arg split
 ssh $SSH_OPTS $DEVICE_USER@$DEVICE_IP "sudo snap refresh --no-wait snapd" || true
-wait_settled 30 || echo "snapd refresh not settled, going on"
+wait_settled $snapd_timeout || echo "snapd refresh not settled, going on"
 # shellcheck disable=SC2086  # $SSH_OPTS is an intentional multi-arg split
 ssh $SSH_OPTS $DEVICE_USER@$DEVICE_IP "sudo snap list snapd" || true
 
@@ -34,7 +36,7 @@ echo "Force refresh all snaps"
 # shellcheck disable=SC2086  # $SSH_OPTS is an intentional multi-arg split
 ssh $SSH_OPTS $DEVICE_USER@$DEVICE_IP "sudo snap refresh --no-wait" || true
 
-iteration=0
+deadline=$((SECONDS + settle_timeout))
 max_refresh_retries=3
 refresh_retries=0
 while true; do
@@ -86,8 +88,7 @@ while true; do
   fi
 
   # Timeout and fail if it takes too long
-  iteration=$((iteration + 1))
-  if ((iteration >= max_iterations)); then
+  if ((SECONDS >= deadline)); then
     echo "Timeout waiting for snaps to update"
     exit 1
   fi
