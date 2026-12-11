@@ -1,6 +1,6 @@
-From 70d983311b60569847aef8d6162f59c24e0a03b8 Mon Sep 17 00:00:00 2001
+From 940627b14b5f27eb1a4f29f82b6396a4a25eedb7 Mon Sep 17 00:00:00 2001
 From: Dariusz Duda <9116056+dariuszd21@users.noreply.github.com>
-Date: Wed, 9 Sep 2026 13:54:37 +0200
+Date: Fri, 11 Dec 2026 17:12:08 +0100
 Subject: [PATCH 1/6] snappy-aa-profile-reload
 
 Original patch:
@@ -13,7 +13,7 @@ Subject: [PATCH 1/6] snappy-aa-profile-reload
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/daemon/apparmor_default.go b/daemon/apparmor_default.go
-index eed4f6311c..10099fd531 100644
+index 2e00a21caf..429834a103 100644
 --- a/daemon/apparmor_default.go
 +++ b/daemon/apparmor_default.go
 @@ -47,7 +47,7 @@ func (daemon *Daemon) loadDefaultAppArmorProfileIfMissing() error {
@@ -26,5 +26,5 @@ index eed4f6311c..10099fd531 100644
  	}
  
 -- 
-2.55.0
+2.56.1
 
