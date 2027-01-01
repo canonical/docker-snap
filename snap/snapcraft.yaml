@@ -232,7 +232,7 @@ parts:
   runc:
     plugin: make
     source: https://github.com/opencontainers/runc.git
-    source-tag: v1.5.3
+    source-tag: v1.5.4
     source-depth: 1
     override-build: |
       make BUILDTAGS='seccomp apparmor selinux' COMMIT=
