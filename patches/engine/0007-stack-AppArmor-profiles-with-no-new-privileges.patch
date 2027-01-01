@@ -129,7 +129,7 @@ index 51ace6ca45..47d6486c63 100644
 -				p := &specs.Process{}
 +				p := &specs.Process{NoNewPrivileges: tc.noNewPrivileges}
  
- 				err := d.execSetPlatformOpt(context.Background(), &cfg.Config, ec, p)
+ 				err := d.execSetPlatformOpt(t.Context(), &cfg.Config, ec, p)
  				assert.NilError(t, err)
  				assert.Equal(t, p.ApparmorProfile, tc.expectedProfile)
 +				assert.Equal(t, p.NoNewPrivileges, tc.noNewPrivileges)
