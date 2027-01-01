@@ -1,40 +1,41 @@
+From 5347f20745874618ad35c73328947111f6f44a6a Mon Sep 17 00:00:00 2001
+From: Dariusz Duda <9116056+dariuszd21@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 17:13:43 +0100
+Subject: [PATCH 2/6] snappy apparmor tweaks
+
+Original patch:
 From bcc63ecfbc2ad8146c43fc24da554fc8d7b39698 Mon Sep 17 00:00:00 2001
 From: Ivano Matrisciano <ivano.matrisciano@canonical.com>
 Date: Mon, 8 Jun 2026 15:32:34 +0200
 Subject: [PATCH 2/6] snappy apparmor tweaks
-
 ---
- .../moby/profiles/apparmor/template.go        | 21 ++++++++++++++++++-
- 1 file changed, 20 insertions(+), 1 deletion(-)
+ .../moby/profiles/apparmor/template.go          | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
 
 diff --git a/vendor/github.com/moby/profiles/apparmor/template.go b/vendor/github.com/moby/profiles/apparmor/template.go
-index 99873f3..6af483b 100644
+index 1bc52776b2..2ccd064674 100644
 --- a/vendor/github.com/moby/profiles/apparmor/template.go
 +++ b/vendor/github.com/moby/profiles/apparmor/template.go
-@@ -3,7 +3,10 @@
- 
+@@ -4,6 +4,7 @@
  package apparmor
  
--import "strings"
-+import (
+ import (
 +	"os"
-+	"strings"
-+)
- 
- // NOTE: This profile is replicated in containerd and libpod. If you make a
- //       change to this profile, please make follow-up PRs to those projects so
-@@ -85,6 +88,10 @@
-   # allow processes within the container to trace each other,
-   # provided all other LSM and yama setting allow it.
+ 	"slices"
+ 	"strings"
+ )
+@@ -92,6 +93,10 @@
+   signal (send,receive) peer={{.StackedPeerName "unconfined"}},
+   # allow processes within the container to trace each other, provided all other LSM and yama settings allow it.
    ptrace (trace,tracedby,read,readby) peer={{.PeerName}},
 +{{- if .SnapDaemonProfile}}
 +  # the snapped daemon is confined and inspects container processes.
 +  ptrace (readby,tracedby) peer={{.SnapDaemonProfile}},
 +{{- end}}
+   # Same stacked-label peer as the signal rule above.
+   ptrace (trace,tracedby,read,readby) peer={{.StackedPeerName "unconfined"}},
  }
- `
- 
-@@ -135,6 +142,18 @@ func (d profileData) DaemonProfile() string {
+@@ -154,6 +159,18 @@ func (d profileData) DaemonProfile() string {
  	return quotePeerName(d.daemonProfile)
  }
  
@@ -54,5 +55,5 @@ index 99873f3..6af483b 100644
  // AARE escapes, so only embedded quotes are escaped here. The parser still
  // decodes recognized backslash escape sequences.
 -- 
-2.51.0
+2.56.1
 
