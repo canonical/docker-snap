@@ -79,12 +79,13 @@ jobs:
             
             # Publish snap to Store so it can be installed on the test devices
             - name: Publish snap to Store
-              uses: snapcore/action-publish@v1
               env:
                 SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_LOGIN }}
-              with:
-                snap: docker_${{ inputs.run_id }}_amd64.snap
-                release: latest/edge/runid-${{ inputs.run_id }}
+                SNAP_FILE: docker_${{ inputs.run_id }}_amd64.snap
+                RELEASE: latest/edge/runid-${{ inputs.run_id }}
+              run: |
+                sudo snap install snapcraft --classic
+                snapcraft upload "$SNAP_FILE" --release "$RELEASE"
 
     test:
         needs: [resolve, publish]

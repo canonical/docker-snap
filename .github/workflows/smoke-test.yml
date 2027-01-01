@@ -68,17 +68,21 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      - name: Set up Snapcraft
+        uses: canonical/craft-actions/snapcraft/setup@v1
+
       - name: Build
-        uses: snapcore/action-build@v1
-        id: snapcraft
-        with:
-          snapcraft-args: pack --output docker_${{ github.run_id }}_${{ matrix.runner.arch }}.snap
+        env:
+          SNAP_FILE: docker_${{ github.run_id }}_${{ matrix.runner.arch }}.snap
+          # Embed snap/manifest.yaml, which lists the packages used in the build.
+          SNAPCRAFT_BUILD_INFO: '1'
+        run: snapcraft pack --output "$SNAP_FILE"
 
       - name: Upload
         uses: actions/upload-artifact@v7
         with:
           name: docker_${{ github.run_id}}_${{ matrix.runner.arch }}.snap
-          path: ${{ steps.snapcraft.outputs.snap }}
+          path: docker_${{ github.run_id }}_${{ matrix.runner.arch }}.snap
 
   smoke-test:
     needs: build
